@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Compost Route Training · {{ site_name }}{% endblock %}
+{% block content %}
+  {% include "_header.html" %}
+  <h1>Compost route training</h1>
+  <p class="muted">New volunteers attend one training before running the compost route. Training
+    is always at {{ status.time }}. Request training below, and the garden manager will email you
+    with available days. After your training, she confirms it, and then you can sign up for routes.</p>
+
+  {% if status.state == "requested" %}
+    <p class="notice"><strong>Requested:</strong> the garden manager will email you with available days.</p>
+  {% elif status.state == "scheduled" %}
+    <p class="notice"><strong>Scheduled:</strong> {{ status.date|long_date }} at {{ status.time }}</p>
+  {% elif status.state == "trained" %}
+    <p class="notice"><strong>Trained.</strong> Pick an open day on the
+      <a href="{{ url_for('volunteer_calendar') }}">Volunteer Calendar</a>.</p>
+  {% elif status.state == "missed" %}
+    <p class="notice">The garden manager marked you as not attending your training.
+      You can request training again.</p>
+  {% endif %}
+
+  {% if can_request %}
+    {% include "_form_errors.html" %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="first_name">First name</label>
+      <input id="first_name" name="first_name" maxlength="50" required autocomplete="given-name"
+             value="{{ request.form.get('first_name', '') }}">
+      <label for="last_name">Last name</label>
+      <input id="last_name" name="last_name" maxlength="50" required autocomplete="family-name"
+             value="{{ request.form.get('last_name', '') }}">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" maxlength="254" required autocomplete="email"
+             value="{{ request.form.get('email', '') }}">
+      <p class="field-hint">Only the garden manager sees your name and email. She'll email you
+        about training days; your email is deleted once your training is confirmed.</p>
+      <button type="submit" class="purple">Request training</button>
+    </form>
+  {% endif %}
+
+  <p class="link-row"><a href="{{ url_for('dashboard') }}">← Back to your dashboard</a></p>
+{% endblock %}

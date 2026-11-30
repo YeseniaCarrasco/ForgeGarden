@@ -35,6 +35,12 @@ def short_date(timestamp):
     return f"{when:%b} {when.day}, {when.year}"
 
 
+def month_day(timestamp):
+    """Stored UTC timestamp text -> 'Dec 1' in Pacific time."""
+    when = datetime.fromisoformat(timestamp).replace(tzinfo=timezone.utc).astimezone(PACIFIC)
+    return f"{when:%b} {when.day}"
+
+
 def clean(form, field, label, max_len, required=True):
     """Read a trimmed form field. Returns (value, error message or None)."""
     value = (form.get(field) or "").strip()

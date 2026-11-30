@@ -86,8 +86,11 @@ neighborhood collaboration; and a just, sustainable food system.
 
 Compost route sign-up rules:
 - One volunteer per day. Sign up on the Volunteer Calendar while logged in.
-- First-time volunteers must choose a training day, from today through the \
-day before their route, so a first-timer can't sign up for today's route.
+- New volunteers first request training (on the Training page, linked from \
+their dashboard) with their name and email. Training is always at 10:30 AM; \
+the garden manager emails them with available days and sets the date. After \
+the training, she confirms it; only then can they sign up for compost routes. \
+Their dashboard shows their training status.
 - Volunteers can cancel upcoming routes from their dashboard.
 
 Produce box rules:

@@ -16,6 +16,22 @@
   <p class="link-row"><a href="{{ url_for('chat.index') }}">💬 Ask the Garden Helper (AI)</a></p>
   {% if role == "admin" %}
     <p class="link-row"><a href="{{ url_for('journal.new') }}">+ Write a journal post</a></p>
+    <p class="link-row"><a href="{{ url_for('training.manager_list') }}">Pending trainees ({{ pending_trainees }})</a></p>
+  {% endif %}
+
+  <h2>Compost route training</h2>
+  {% if training.state == "trained" %}
+    <p class="muted-small"><strong>Trained.</strong> You can sign up for any open compost route.</p>
+  {% elif training.state == "requested" %}
+    <p class="muted-small"><strong>Requested:</strong> the garden manager will email you with available days.</p>
+  {% elif training.state == "scheduled" %}
+    <p class="muted-small"><strong>Scheduled:</strong> {{ training.date|long_date }} at {{ training.time }}</p>
+  {% elif training.state == "missed" %}
+    <p class="muted-small"><strong>Training not completed.</strong> You were marked as not attending.
+      <a href="{{ url_for('training.signup') }}">Request training again</a>.</p>
+  {% else %}
+    <p class="muted-small"><strong>Not trained yet.</strong> <a href="{{ url_for('training.signup') }}">Request training</a>
+      before your first compost route.</p>
   {% endif %}
 
   <h2>Your compost routes</h2>
