@@ -129,46 +129,63 @@ def test_signup_requires_login(client):
     assert "/login" in resp.headers["Location"]
 
 
-def test_first_timer_must_pick_training_day(client):
-    login(client)
-    assert b"Training day" in client.get("/calendar/compost/2026-11-20").data
+def train(client, username, password):
+    """Sign up for training today and have the garden manager (alice) confirm it."""
+    from db import get_db
+    client.post("/logout")
+    login(client, username, password)
+    client.post("/training", data={"first_name": "Test", "last_name": "Volunteer",
+                                   "training_date": TODAY.isoformat()})
+    with client.application.app_context():
+        tid = get_db().execute(
+            "SELECT id FROM trainings WHERE username = %s AND status = 'scheduled'", (username,),
+        ).fetchone()["id"]
+    client.post("/logout")
+    login(client)  # alice
+    assert client.post(f"/manager/trainings/{tid}/trained").status_code == 302
+    client.post("/logout")
+    login(client, username, password)
+
+
+def compost_rows(client):
+    from db import get_db
+    with client.application.app_context():
+        return get_db().execute("SELECT route_date, username FROM compost_signups").fetchall()
+
+
+def test_untrained_volunteer_cannot_sign_up(client):
+    login(client, "bob", "builder456")
+    page = client.get("/calendar/compost/2026-11-20").get_data(as_text=True)
+    assert "Compost routes are for trained volunteers" in page
+    assert 'href="/training"' in page
+    assert "Sign up for this route" not in page
     resp = sign_up(client, "2026-11-20")
-    assert resp.status_code == 400
-    assert b"choose a training day" in resp.data
+    assert resp.status_code == 302  # refused on the server, not just hidden
+    assert compost_rows(client) == []
 
 
-def test_training_day_must_be_before_route(client):
-    login(client)
-    for bad in ["2026-11-20", "2026-11-25", "2026-11-10"]:
-        resp = sign_up(client, "2026-11-20", training=bad)
-        assert resp.status_code == 400, bad
-
-
-def test_first_timer_signup_and_calendar_status(client):
-    login(client)
-    resp = sign_up(client, "2026-11-20", training="2026-11-13")
-    assert resp.status_code == 302
+def test_trained_signup_and_calendar_status(client):
+    train(client, "bob", "builder456")
+    assert b"Sign up for this route" in client.get("/calendar/compost/2026-11-20").data
+    assert sign_up(client, "2026-11-20").status_code == 302
     assert b"You're signed up" in client.get("/calendar?week=2026-11-20").data
-    dash = client.get("/dashboard").data
-    assert b"Friday, November 20, 2026" in dash
-    assert b"Training day: Friday, November 13, 2026" in dash
+    assert b"Friday, November 20, 2026" in client.get("/dashboard").data
+    assert [dict(r) for r in compost_rows(client)] == [{"route_date": "2026-11-20", "username": "bob"}]
 
 
-def test_returning_volunteer_skips_training(client):
-    login(client)
-    sign_up(client, "2026-11-20", training="2026-11-13")
-    assert b"Training day" not in client.get("/calendar/compost/2026-11-22").data
-    assert sign_up(client, "2026-11-22").status_code == 302
+def test_trained_volunteer_can_take_todays_route(client):
+    train(client, "bob", "builder456")
+    assert sign_up(client, TODAY.isoformat()).status_code == 302
+    assert len(compost_rows(client)) == 1
 
 
 def test_one_volunteer_per_day(client):
-    login(client)
-    sign_up(client, "2026-11-20", training="2026-11-13")
-    client.post("/logout")
-    login(client, "bob", "builder456")
+    train(client, "bob", "builder456")
+    sign_up(client, "2026-11-20")
+    train(client, "carol", "garden789")
     assert b"Filled" in client.get("/calendar?week=2026-11-20").data
     assert b"already signed up" in client.get("/calendar/compost/2026-11-20").data
-    sign_up(client, "2026-11-20", training="2026-11-13")
+    sign_up(client, "2026-11-20")
     client.get("/dashboard")  # clear flash message
     assert b"No upcoming sign-ups" in client.get("/dashboard").data
 
@@ -178,25 +195,22 @@ def test_cannot_sign_up_for_past_day(client):
     assert b"already passed" in client.get("/calendar/compost/2026-11-10").data
 
 
-def test_first_timer_cannot_take_todays_route(client):
-    login(client)
-    assert b"need a training day before" in client.get("/calendar/compost/2026-11-11").data
-
-
 def test_bad_date_is_404(client):
     login(client)
     assert client.get("/calendar/compost/not-a-date").status_code == 404
 
 
 def test_cancel_signup(client):
-    login(client)
-    sign_up(client, "2026-11-20", training="2026-11-13")
+    train(client, "bob", "builder456")
+    sign_up(client, "2026-11-20")
     resp = client.post("/calendar/compost/2026-11-20/cancel")
     assert resp.status_code == 302
     dash = client.get("/dashboard").data
     assert b"Cancelled your compost route" in dash
     assert b"No upcoming sign-ups" in dash
     assert b'href="/calendar/compost/2026-11-20"' in client.get("/calendar?week=2026-11-20").data
+    # Cancelling a route doesn't undo training.
+    assert b"Sign up for this route" in client.get("/calendar/compost/2026-11-21").data
 
 
 def test_today_is_pacific(monkeypatch):

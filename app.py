@@ -22,6 +22,7 @@ import content
 import farmstand
 import journal
 import storage
+import training
 import volunteer
 from auth import (
     LOCKOUT_MINUTES, clear_failed_logins, is_locked_out, record_failed_login,
@@ -102,6 +103,7 @@ def create_app(test_config=None):
     app.register_blueprint(farmstand.bp)
     app.register_blueprint(storage.bp)
     app.register_blueprint(chatbot.bp)
+    app.register_blueprint(training.bp)
 
     @app.errorhandler(413)
     def too_large(_error):
@@ -218,13 +220,16 @@ def create_app(test_config=None):
             }
             for r in rows
         ]
+        role = role_for(username)
         return render_template(
             "dashboard.html",
             username=username,
-            role=role_for(username),
+            role=role,
             signups=signups,
             boxes=boxes,
             compost=volunteer.COMPOST_ROUTE,
+            training=training.status_for(username),
+            pending_trainees=training.pending_count() if role == "admin" else 0,
         )
 
     @app.route("/calendar")
@@ -271,10 +276,8 @@ def create_app(test_config=None):
             "SELECT username FROM compost_signups WHERE route_date = %s",
             (route_day.isoformat(),),
         ).fetchone()
-        first_time = db.execute(
-            "SELECT 1 FROM compost_signups WHERE username = %s LIMIT 1", (username,)
-        ).fetchone() is None
-        latest_training = route_day - timedelta(days=1)
+        # Only volunteers the garden manager has marked trained can book routes.
+        trained = training.is_trained(username)
 
         closed_reason = None
         if taken and taken["username"] == username:
@@ -283,10 +286,10 @@ def create_app(test_config=None):
             closed_reason = "Another volunteer has already signed up for this route."
         elif route_day < today:
             closed_reason = "This date has already passed."
-        elif first_time and latest_training < today:
+        elif not trained:
             closed_reason = (
-                "First-time volunteers need a training day before their route. "
-                "Please pick a later route date."
+                "Compost routes are for trained volunteers. Sign up for a training day "
+                "first; after it, the garden manager confirms your training."
             )
 
         error = None
@@ -294,22 +297,11 @@ def create_app(test_config=None):
             if closed_reason:
                 flash(closed_reason, "error")
                 return redirect(url_for("volunteer_calendar", week=route_day.isoformat()))
-            training_day = None
-            if first_time:
-                try:
-                    training_day = date.fromisoformat(request.form.get("training_date", ""))
-                except ValueError:
-                    error = "Please choose a training day."
-                else:
-                    if not today <= training_day <= latest_training:
-                        error = "Your training day must be between today and the day before your route."
             if not error:
                 try:
                     db.execute(
-                        "INSERT INTO compost_signups (route_date, username, training_date)"
-                        " VALUES (%s, %s, %s)",
-                        (route_day.isoformat(), username,
-                         training_day and training_day.isoformat()),
+                        "INSERT INTO compost_signups (route_date, username) VALUES (%s, %s)",
+                        (route_day.isoformat(), username),
                     )
                     db.commit()
                 except IntegrityError:  # UNIQUE route_date: someone else got it first
@@ -326,11 +318,9 @@ def create_app(test_config=None):
             "compost_signup.html",
             route_day=route_day,
             compost=volunteer.COMPOST_ROUTE,
-            first_time=first_time,
+            trained=trained,
             closed_reason=closed_reason,
             error=error,
-            min_training=today,
-            max_training=latest_training,
         ), (400 if error else 200)
 
     @app.route("/calendar/compost/<day>/cancel", methods=["POST"])

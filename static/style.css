@@ -430,3 +430,8 @@ input, textarea, select { background: rgba(255, 255, 255, .7); }
 /* Keep the site name on one line; the nav wraps underneath it instead. */
 .brand { white-space: nowrap; }
 .site-header { flex-wrap: wrap; row-gap: 12px; }
+
+/* Pending trainees (garden manager) */
+.trainees { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 8px 0 16px; }
+.trainees th, .trainees td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.trainees .actions form { display: inline-block; margin-right: 12px; }

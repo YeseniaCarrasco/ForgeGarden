@@ -59,8 +59,8 @@ class Opportunity:
 
 COMPOST_ROUTE = Opportunity(
     "compost", "Compost Route", SIGN_UP, time(10, 20), None,
-    "One volunteer runs the compost route each day. First time running it? "
-    "You'll choose a training day when you sign up.",
+    "One volunteer runs the compost route each day. New volunteers sign up for a "
+    "training day first; once the garden manager confirms it, you can book routes.",
 )
 GLEAN_TEAM = Opportunity(
     "glean", "Glean Team", DROP_IN, time(13, 0), time(14, 0),
