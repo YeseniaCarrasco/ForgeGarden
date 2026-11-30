@@ -129,16 +129,16 @@ def test_signup_requires_login(client):
     assert "/login" in resp.headers["Location"]
 
 
-def train(client, username, password):
-    """Sign up for training today and have the garden manager (alice) confirm it."""
+def train(client, username, password, first="Test", last="Volunteer"):
+    """Request training and have the garden manager (alice) confirm it."""
     from db import get_db
     client.post("/logout")
     login(client, username, password)
-    client.post("/training", data={"first_name": "Test", "last_name": "Volunteer",
-                                   "training_date": TODAY.isoformat()})
+    client.post("/training", data={"first_name": first, "last_name": last,
+                                   "email": f"{username}@example.com"})
     with client.application.app_context():
         tid = get_db().execute(
-            "SELECT id FROM trainings WHERE username = %s AND status = 'scheduled'", (username,),
+            "SELECT id FROM trainings WHERE username = %s AND status = 'requested'", (username,),
         ).fetchone()["id"]
     client.post("/logout")
     login(client)  # alice
@@ -231,3 +231,73 @@ def test_today_is_pacific(monkeypatch):
     finally:
         monkeypatch.delenv("TZ")
         clock.tzset()
+
+
+# ---- Who signed up: the garden manager only ----
+
+ROUTE_DAY = "2026-11-20"
+WEEK = f"/calendar?week={ROUTE_DAY}"
+
+
+def bob_takes_the_route(client):
+    train(client, "bob", "builder456", first="Roberta", last="Quillfeather")
+    assert sign_up(client, ROUTE_DAY).status_code == 302
+    client.post("/logout")
+
+
+def assert_no_name(page, where):
+    for secret in ["Roberta", "Quillfeather", "bob"]:
+        assert secret not in page, (where, secret)
+
+
+def test_manager_sees_who_signed_up(client):
+    bob_takes_the_route(client)
+    login(client)  # alice, the garden manager
+    page = client.get(WEEK).get_data(as_text=True)
+    assert "Filled: Roberta Quillfeather (bob)" in page
+    page = client.get(f"/calendar/compost/{ROUTE_DAY}").get_data(as_text=True)
+    assert "<strong>Signed up:</strong> Roberta Quillfeather (bob)" in page
+
+
+@pytest.mark.parametrize("trained", [False, True])
+def test_other_users_see_only_filled(client, trained):
+    bob_takes_the_route(client)
+    if trained:
+        train(client, "carol", "garden789")
+    else:
+        login(client, "carol", "garden789")
+    page = client.get(WEEK).get_data(as_text=True)
+    assert '<span class="status filled">Filled</span>' in page
+    assert_no_name(page, "calendar")
+    page = client.get(f"/calendar/compost/{ROUTE_DAY}").get_data(as_text=True)
+    assert "already signed up" in page and "Signed up:" not in page
+    assert_no_name(page, "route page")
+
+
+def test_logged_out_visitors_see_only_filled(client):
+    bob_takes_the_route(client)
+    page = client.get(WEEK).get_data(as_text=True)
+    assert '<span class="status filled">Filled</span>' in page
+    assert_no_name(page, "calendar")
+    resp = client.get(f"/calendar/compost/{ROUTE_DAY}")
+    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+    assert_no_name(resp.get_data(as_text=True), "route page")
+
+
+def test_volunteer_still_sees_their_own_signup(client):
+    bob_takes_the_route(client)
+    login(client, "bob", "builder456")
+    page = client.get(WEEK).get_data(as_text=True)
+    assert "You're signed up" in page and "Quillfeather" not in page
+
+
+def test_manager_sees_username_when_no_name_on_file(client):
+    from db import get_db
+    with client.application.app_context():
+        db = get_db()  # a volunteer grandfathered in before training sign-offs
+        db.execute("INSERT INTO trainings (username, first_name, last_name, status, decided_by)"
+                   " VALUES ('carol', '', '', 'trained', 'grandfathered')")
+        db.execute("INSERT INTO compost_signups (route_date, username) VALUES (%s, 'carol')", (ROUTE_DAY,))
+        db.commit()
+    login(client)
+    assert "Filled: carol</a>" in client.get(WEEK).get_data(as_text=True)

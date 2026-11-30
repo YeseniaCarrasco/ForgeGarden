@@ -100,6 +100,7 @@ def create_app(test_config=None):
     app.add_template_filter(volunteer.long_date, "long_date")
     app.add_template_filter(content.paragraphs, "paragraphs")
     app.add_template_filter(content.short_date, "short_date")
+    app.add_template_filter(content.month_day, "month_day")
     app.register_blueprint(board.bp)
     app.register_blueprint(journal.bp)
     app.register_blueprint(farmstand.bp)
@@ -252,6 +253,15 @@ def create_app(test_config=None):
         for d in dates:
             blocks, columns = volunteer.layout_day(d)
             days.append({"date": d, "blocks": blocks, "columns": columns})
+        # Decide here what each viewer may see about a filled route: their own
+        # sign-up, or just "filled". Only the garden manager gets the
+        # volunteer's name, so other users never receive it in the page.
+        viewer = session.get("username")
+        names = training.volunteer_names({r["username"] for r in rows}) if is_admin() else {}
+        signups = {
+            r["route_date"]: {"mine": r["username"] == viewer, "who": names.get(r["username"])}
+            for r in rows
+        }
         return render_template(
             "calendar.html",
             today=today,
@@ -259,7 +269,7 @@ def create_app(test_config=None):
             week_label=volunteer.week_label(start),
             hours=volunteer.hour_labels(),
             grid_rows=volunteer.GRID_ROWS,
-            signups={r["route_date"]: r["username"] for r in rows},
+            signups=signups,
             kind_labels=volunteer.KIND_LABELS,
             summary=volunteer.SCHEDULE_SUMMARY,
             prev_week=(start - timedelta(days=7)).isoformat(),
@@ -290,8 +300,8 @@ def create_app(test_config=None):
             closed_reason = "This date has already passed."
         elif not trained:
             closed_reason = (
-                "Compost routes are for trained volunteers. Sign up for a training day "
-                "first; after it, the garden manager confirms your training."
+                "Compost routes are for trained volunteers. Request training first; "
+                "after your training, the garden manager confirms it."
             )
 
         error = None
@@ -316,11 +326,17 @@ def create_app(test_config=None):
                     )
                     return redirect(url_for("volunteer_calendar", week=route_day.isoformat()))
 
+        # The garden manager sees who signed up; everyone else doesn't.
+        signed_up_by = (
+            training.volunteer_names([taken["username"]])[taken["username"]]
+            if taken and is_admin() else None
+        )
         return render_template(
             "compost_signup.html",
             route_day=route_day,
             compost=volunteer.COMPOST_ROUTE,
             trained=trained,
+            signed_up_by=signed_up_by,
             closed_reason=closed_reason,
             error=error,
         ), (400 if error else 200)

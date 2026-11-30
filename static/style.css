@@ -161,6 +161,9 @@ th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--bord
 .status.open { color: var(--purple); }
 .status.mine { color: var(--accent); }
 .status.filled { color: var(--muted); }
+.status.who { font-weight: 500; text-decoration: none; }
+.status.who:hover { text-decoration: underline; }
+.signed-up-by { margin-bottom: 12px; }
 .cal-note { margin-top: 10px; }
 
 .schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
@@ -432,6 +435,23 @@ input, textarea, select { background: rgba(255, 255, 255, .7); }
 .site-header { flex-wrap: wrap; row-gap: 12px; }
 
 /* Pending trainees (garden manager) */
-.trainees { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 8px 0 16px; }
-.trainees th, .trainees td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.trainees .actions form { display: inline-block; margin-right: 12px; }
+/* Pending trainees: a wider card than .wide, just for this page for now. */
+.card.manager { max-width: 1100px; }
+/* On narrow screens the table scrolls sideways inside its box. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 8px 0 16px; }
+.trainees { width: 100%; min-width: 860px; border-collapse: collapse; font-size: .9rem; }
+.trainees th, .trainees td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.trainees td a[href^="mailto:"] { overflow-wrap: anywhere; }
+/* The general .actions rule is a flex row; inside this table it must stay a
+   real table cell, or the buttons fall out of the table. */
+.trainees td.actions { display: table-cell; min-width: 170px; }
+.trainees td.actions form { display: block; margin: 0 0 8px; }
+.trainees td.actions form:last-child { margin-bottom: 0; }
+.trainees .emailed label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: .9rem; }
+.trainees .emailed input[type="checkbox"] { width: auto; margin: 0; }
+.trainees .emailed .emailed-on { display: block; margin: 2px 0 0 22px; font-size: .8rem; }
+.trainees .emailed .save-emailed { margin-left: 6px; }
+.trainees .emailed .save-emailed[hidden] { display: none; }
+.trainees .set-date { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.trainees .set-date input[type="date"] { width: auto; margin: 0; padding: 4px 6px; }
+.trainees .when { font-weight: 600; }

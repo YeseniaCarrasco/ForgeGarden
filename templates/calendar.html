@@ -62,8 +62,10 @@
               {% if opp.key == "compost" %}
                 {% set iso = d.isoformat() %}
                 {% if iso in signups %}
-                  {% if signups[iso] == session.username %}
+                  {% if signups[iso].mine %}
                     <span class="status mine">You're signed up ✓</span>
+                  {% elif signups[iso].who %}
+                    <a class="status filled who" href="{{ url_for('compost_signup', day=iso) }}" title="Signed up: {{ signups[iso].who }}">Filled: {{ signups[iso].who }}</a>
                   {% else %}
                     <span class="status filled">Filled</span>
                   {% endif %}

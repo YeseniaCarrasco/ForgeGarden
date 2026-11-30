@@ -9,7 +9,7 @@ It has:
 - An **About page** (the homepage) describing the garden and its program goals.
 - **Accounts**: anyone can register with a username and password, then log in. Anyone can view the About page, calendar, Plant Help, and farmstand; the Garden Journal, the Garden Helper chat, the dashboard, and every action (posting, signing up, reserving a box, managing) require login.
 - A **Volunteer Calendar**: a week-by-week grid (9am–6pm) showing drop-in volunteer hours, sign-up shifts, and garden events.
-- **Compost route sign-ups** for trained volunteers, with a **training sign-off**: new volunteers sign up for a training day, and afterwards the garden manager confirms who was actually trained (see [Compost route training](#compost-route-training)).
+- **Compost route sign-ups** for trained volunteers, with a **training sign-off**: new volunteers request training, the garden manager emails them and sets the date, and afterwards she confirms who was actually trained (see [Compost route training](#compost-route-training)).
 - **Plant Help**, a community question-and-answer board for plant problems like wilting or pests, with an optional photo on each question.
 - The **Plant Doctor**, an AI (Claude) that writes a first take on each new Plant Help question: a suggested topic, likely causes, and an organic treatment idea.
 - The **Garden Helper**, an AI chatbot (Claude) that answers questions about volunteering, the farmstand, the garden, and organic growing.
@@ -88,8 +88,8 @@ The app stores accounts, compost route sign-ups, Plant Help posts, journal posts
 
 ### Roles
 
-- **Garden manager (admin):** the one account whose username matches `ADMIN_USERNAME`. Writes Garden Journal posts, manages the farmstand, can delete any Plant Help post, and confirms compost route training (the only person who sees trainees' names).
-- **User:** everyone else. Can ask and answer on Plant Help, reserve produce boxes, use the Garden Helper, sign up for a training day, and, once the manager marks them trained, sign up for compost routes.
+- **Garden manager (admin):** the one account whose username matches `ADMIN_USERNAME`. Writes Garden Journal posts, manages the farmstand, can delete any Plant Help post, and schedules and confirms compost route training (the only person who sees trainees' names and emails).
+- **User:** everyone else. Can ask and answer on Plant Help, reserve produce boxes, use the Garden Helper, request training, and, once the manager marks them trained, sign up for compost routes.
 
 See [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for the AI-assisted security review: what was checked, what was fixed, and the risks that remain.
 
@@ -100,12 +100,14 @@ See [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for the AI-assisted security review
 | `/`                                 | No             | About the Forge Garden. (`/about` redirects here.)                  |
 | `/register`                         | No             | Create an account.                                                  |
 | `/login`                            | No             | Login form.                                                         |
-| `/calendar`                         | No (view only) | Volunteer Calendar for the current week (Sunday–Saturday). `?week=2026-12-01` shows the week containing that date. |
-| `/calendar/compost/<YYYY-MM-DD>`    | Yes            | Sign up to run the compost route on that day (trained volunteers only). |
+| `/calendar`                         | No (view only) | Volunteer Calendar for the current week (Sunday–Saturday). `?week=2026-12-01` shows the week containing that date. A filled compost route shows **Filled**; the garden manager instead sees who signed up (first and last name from their training record, plus username). |
+| `/calendar/compost/<YYYY-MM-DD>`    | Yes            | Sign up to run the compost route on that day (trained volunteers only). The garden manager also sees who signed up. |
 | `/calendar/compost/<YYYY-MM-DD>/cancel` | Yes (POST) | Cancel your own upcoming sign-up.                                   |
-| `/training`                         | Yes            | Your training status, and the form to sign up for a training day (first and last name, date). |
-| `/manager/trainings`                | Admin only     | Pending trainees: name, username, and training day. Other users get 403. |
-| `/manager/trainings/<id>/trained`, `/no-show` | Admin only (POST) | Mark a trainee as trained, or as not attending (they can then pick another day). Allowed on or after the training day. |
+| `/training`                         | Yes            | Your training status, and the **Request training** form (first name, last name, email). |
+| `/manager/trainings`                | Admin only     | Pending trainees: name, username, email (a `mailto:` link), request date, and training date. Other users get 403. |
+| `/manager/trainings/<id>/date`      | Admin only (POST) | Set or change a trainee's training date (always at 10:30 AM). |
+| `/manager/trainings/<id>/emailed`   | Admin only (POST) | Tick or untick **Emailed** for a trainee (records when it was ticked). |
+| `/manager/trainings/<id>/trained`, `/no-show` | Admin only (POST) | Mark a trainee as trained (deletes their email), or as not attending (they can then request again). Allowed at any time. |
 | `/plant-help/`                      | No (view only) | Plant Help board. `?topic=pests` filters by topic.                  |
 | `/plant-help/ask`                   | Yes            | Ask a question.                                                     |
 | `/plant-help/<id>`                  | No (view only) | A question and its answers.                                         |
@@ -148,15 +150,16 @@ The calendar color-codes three kinds of opportunities:
 - Only volunteers the garden manager has marked **trained** can sign up (see below). The server checks this on every sign-up, not just by hiding the button.
 - Past dates can't be signed up for or cancelled.
 - Volunteers can cancel their own upcoming routes from the dashboard. Cancelling doesn't undo training.
+- Everyone sees a filled route as **Filled**. Only the garden manager sees who signed up: their first and last name from their training record and their username, on the calendar and on that day's route page. The server decides this, so other users' pages never contain the name. (Volunteers grandfathered in without a name on file show just their username.)
 
 ### Compost route training
 
-1. **Sign up for training.** From the dashboard, a new volunteer opens `/training` and enters their first and last name (each required, up to 50 characters, no line breaks) and a training day from today up to 90 days ahead. They can have one training day at a time.
-2. **Training day.** Their dashboard shows **Training scheduled**, then **Waiting for confirmation** once the day has passed.
-3. **Manager confirms.** On or after the training day, the garden manager opens **Pending trainees** from their dashboard (`/manager/trainings`) and clicks **Mark trained** or **Didn't attend**.
-4. **Trained:** the dashboard shows **Trained**, and the volunteer can sign up for any open compost route. **Didn't attend:** the dashboard says so and the volunteer can choose another training day. Earlier attempts are kept in the `trainings` table.
+1. **Request training.** From the dashboard, a new volunteer opens `/training` and enters their first name, last name (each required, up to 50 characters, no line breaks), and email (up to 254 characters, in the usual `name@example.com` form). They can have one open request at a time. Their dashboard shows **Requested: the garden manager will email you with available days**.
+2. **Manager schedules.** The garden manager opens **Pending trainees** from her dashboard (`/manager/trainings`), clicks the volunteer's email to write to them from her own email app, ticks **Emailed** to keep track of who she has contacted (it saves right away and shows the date, such as "Emailed Dec 1"; without JavaScript, a small **Save** button does the same), and sets the training date once they agree. Training is always at 10:30 AM. The dashboard then shows **Scheduled: <date> at 10:30 AM**. She can change the date at any time.
+3. **Manager confirms.** After the training, she clicks **Mark trained** or **Didn't attend** (either can be clicked at any time).
+4. **Trained:** the dashboard shows **Trained**, the volunteer can sign up for any open compost route, and their email is deleted. **Didn't attend:** the dashboard says so and the volunteer can request training again. Earlier attempts are kept in the `trainings` table (without the email once they request again).
 
-Names and the trainee list are visible only to the garden manager. The list and both buttons check for the manager on the server and return 403 to anyone else. Volunteers who already had compost route sign-ups before this feature count as trained (they have no name on file).
+The app never sends email itself. Names, emails, and the trainee list are visible only to the garden manager: the list and all of its actions (including the **Emailed** checkbox, which volunteers never see) check for the manager on the server and return 403 to anyone else. Volunteers who already had compost route sign-ups before this feature count as trained (they have no name or email on file).
 
 ### Changing the schedule
 

@@ -3,22 +3,23 @@
 {% block content %}
   {% include "_header.html" %}
   <h1>Compost route training</h1>
-  <p class="muted">New volunteers attend one training day before running the compost route.
-    After your training day, the garden manager confirms it, and then you can sign up for routes.</p>
+  <p class="muted">New volunteers attend one training before running the compost route. Training
+    is always at {{ status.time }}. Request training below, and the garden manager will email you
+    with available days. After your training, she confirms it, and then you can sign up for routes.</p>
 
-  {% if status.state == "scheduled" %}
-    <p class="notice">Training scheduled for {{ status.date|long_date }}.</p>
-  {% elif status.state == "waiting" %}
-    <p class="notice">Your training day was {{ status.date|long_date }}. Waiting for the garden manager to confirm it.</p>
+  {% if status.state == "requested" %}
+    <p class="notice"><strong>Requested:</strong> the garden manager will email you with available days.</p>
+  {% elif status.state == "scheduled" %}
+    <p class="notice"><strong>Scheduled:</strong> {{ status.date|long_date }} at {{ status.time }}</p>
   {% elif status.state == "trained" %}
-    <p class="notice">You're trained. Pick an open day on the
+    <p class="notice"><strong>Trained.</strong> Pick an open day on the
       <a href="{{ url_for('volunteer_calendar') }}">Volunteer Calendar</a>.</p>
   {% elif status.state == "missed" %}
-    <p class="notice">The garden manager marked you as not attending training on {{ status.date|long_date }}.
-      Please choose another training day.</p>
+    <p class="notice">The garden manager marked you as not attending your training.
+      You can request training again.</p>
   {% endif %}
 
-  {% if can_sign_up %}
+  {% if can_request %}
     {% include "_form_errors.html" %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -28,12 +29,12 @@
       <label for="last_name">Last name</label>
       <input id="last_name" name="last_name" maxlength="50" required autocomplete="family-name"
              value="{{ request.form.get('last_name', '') }}">
-      <p class="field-hint">Only the garden manager sees your name.</p>
-      <label for="training_date">Training day</label>
-      <input id="training_date" name="training_date" type="date" required
-             min="{{ min_date.isoformat() }}" max="{{ max_date.isoformat() }}"
-             value="{{ request.form.get('training_date', '') }}">
-      <button type="submit" class="purple">Sign up for training</button>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" maxlength="254" required autocomplete="email"
+             value="{{ request.form.get('email', '') }}">
+      <p class="field-hint">Only the garden manager sees your name and email. She'll email you
+        about training days; your email is deleted once your training is confirmed.</p>
+      <button type="submit" class="purple">Request training</button>
     </form>
   {% endif %}
 

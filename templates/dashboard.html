@@ -22,17 +22,15 @@
   <h2>Compost route training</h2>
   {% if training.state == "trained" %}
     <p class="muted-small"><strong>Trained.</strong> You can sign up for any open compost route.</p>
+  {% elif training.state == "requested" %}
+    <p class="muted-small"><strong>Requested:</strong> the garden manager will email you with available days.</p>
   {% elif training.state == "scheduled" %}
-    <p class="muted-small"><strong>Training scheduled</strong> for {{ training.date|long_date }}.
-      After it, the garden manager confirms your training.</p>
-  {% elif training.state == "waiting" %}
-    <p class="muted-small"><strong>Waiting for confirmation.</strong> Your training day was
-      {{ training.date|long_date }}; the garden manager will confirm it soon.</p>
+    <p class="muted-small"><strong>Scheduled:</strong> {{ training.date|long_date }} at {{ training.time }}</p>
   {% elif training.state == "missed" %}
-    <p class="muted-small"><strong>Training not completed.</strong> You were marked as not attending on
-      {{ training.date|long_date }}. <a href="{{ url_for('training.signup') }}">Choose another training day</a>.</p>
+    <p class="muted-small"><strong>Training not completed.</strong> You were marked as not attending.
+      <a href="{{ url_for('training.signup') }}">Request training again</a>.</p>
   {% else %}
-    <p class="muted-small"><strong>Not trained yet.</strong> <a href="{{ url_for('training.signup') }}">Sign up for a training day</a>
+    <p class="muted-small"><strong>Not trained yet.</strong> <a href="{{ url_for('training.signup') }}">Request training</a>
       before your first compost route.</p>
   {% endif %}
 

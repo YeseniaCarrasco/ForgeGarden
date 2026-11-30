@@ -8,10 +8,14 @@
 
   {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
 
+  {% if signed_up_by %}
+    <p class="notice signed-up-by"><strong>Signed up:</strong> {{ signed_up_by }}</p>
+  {% endif %}
+
   {% if closed_reason %}
     <p class="notice">{{ closed_reason }}</p>
     {% if not trained %}
-      <p><a class="button small purple" href="{{ url_for('training.signup') }}">Training sign-up and status</a></p>
+      <p><a class="button small purple" href="{{ url_for('training.signup') }}">Request training or check your status</a></p>
     {% endif %}
   {% else %}
     <form method="post">
