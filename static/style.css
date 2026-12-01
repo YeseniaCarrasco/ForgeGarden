@@ -455,3 +455,9 @@ input, textarea, select { background: rgba(255, 255, 255, .7); }
 .trainees .set-date { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .trainees .set-date input[type="date"] { width: auto; margin: 0; padding: 4px 6px; }
 .trainees .when { font-weight: 600; }
+
+/* Dashboard: let the quick-link buttons wrap onto a second line instead of
+   running past the edge of the narrow panel, and break very long usernames. */
+.dash-links { flex-wrap: wrap; }
+.dash-links .button { flex: 1 1 auto; min-width: 0; }
+h1, .muted { overflow-wrap: anywhere; }
